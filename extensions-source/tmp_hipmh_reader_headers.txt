@@ -1,0 +1,18 @@
+HTTP/1.1 200 OK
+Date: Sun, 16 Aug 2026 08:44:52 GMT
+Content-Type: text/html
+Transfer-Encoding: chunked
+Connection: keep-alive
+Server: cloudflare
+vary: Accept-Encoding
+Cache-Control: public, max-age=86400, s-maxage=86400
+strict-transport-security: max-age=31536000
+strict-transport-security: max-age=31536000
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=bTHwE%2B2orC7016Jbqfna1EkUliTXOlHn9rOJm8UXkHMJ6TohkqnSuQ89h1w2LLnQmv2zoZCQziyBtWAeQ87zfm0cbXGDsKKdQZ4mofND44XMIGnTF9NLUFY3gPTiHw%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Age: 4580
+last-modified: Sun, 16 Aug 2026 07:28:39 GMT
+cf-cache-status: HIT
+CF-RAY: a2bf28db0c5185d5-HKG
+alt-svc: h3=":443"; ma=86400
+
