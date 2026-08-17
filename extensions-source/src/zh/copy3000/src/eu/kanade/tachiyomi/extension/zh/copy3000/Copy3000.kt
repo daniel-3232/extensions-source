@@ -6,9 +6,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
-import eu.kanade.tachiyomi.util.asJsoup
 import keiyoushi.annotation.Source
-import keiyoushi.lib.cryptoaes.CryptoAES
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
@@ -20,7 +18,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
-import org.jsoup.nodes.Document
 import java.net.URLEncoder
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
@@ -33,12 +30,13 @@ abstract class Copy3000 : KeiSource() {
     private val webBaseUrl = "https://www.copy3000.com"
 
     override fun Headers.Builder.configureHeaders() = apply {
-        set("User-Agent", "COPY/3.0.6")
+        set("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 Edg/141.0.0.0")
         set("Accept", "application/json")
-        set("source", "copyApp")
+        set("x-requested-with", "com.manga2020.app")
+        set("webp", "1")
+        set("authorization", "Token")
         set("platform", "3")
-        set("version", "3.0.6")
-        set("region", "1")
+        set("version", "2024.4.28")
     }
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -192,36 +190,16 @@ abstract class Copy3000 : KeiSource() {
     // ============================== Page List ==============================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get("$webBaseUrl${chapter.url}").asJsoup()
+        val pathWord = chapter.url.removePrefix("/comic/").substringBefore("/chapter/")
+        val uuid = chapter.url.substringAfter("/chapter/")
+        val response = client.get("$baseUrl/api/v3/comic/$pathWord/chapter/$uuid?platform=3")
+        if (!response.isSuccessful) return emptyList()
 
-        // Extract contentKey from script tags
-        val contentKey = document.selectFirst("script:contains(contentKey)")?.html()
-            ?.let { script ->
-                val keyMatch = Regex("contentKey\\s*=\\s*['\"]([^'\"]+)['\"]").find(script)
-                keyMatch?.groupValues?.get(1)
-            }
-
-        if (!contentKey.isNullOrEmpty()) {
-            // Decrypt the contentKey
-            val decrypted = decryptContentKey(contentKey)
-
-            // Parse the decrypted content (should be JSON array of image URLs)
-            return try {
-                val imageUrls = decrypted.parseAs<List<String>>()
-                imageUrls.mapIndexed { index, url ->
-                    Page(index, imageUrl = url)
-                }
-            } catch (e: Exception) {
-                extractImagesFromHtml(document)
-            }
+        val content = parseApiResponse<ChapterContentDto>(response.body.string())
+            ?: return emptyList()
+        return content.chapter?.contents.orEmpty().mapIndexed { index, item ->
+            Page(index, imageUrl = item.url.orEmpty())
         }
-
-        return extractImagesFromHtml(document)
-    }
-
-    private fun extractImagesFromHtml(document: Document): List<Page> = document.select(".comicContent-list li img, .comic-contain__item img, .comic-contain__item amp-img").mapIndexed { index, element ->
-        val imageUrl = element.attr("data-src").ifEmpty { element.attr("src") }
-        Page(index, imageUrl = imageUrl)
     }
 
     // ============================== Decryption & Helpers ==============================
@@ -265,13 +243,6 @@ abstract class Copy3000 : KeiSource() {
             i += 2
         }
         return data
-    }
-
-    // Decrypt contentKey using CryptoAES (EVP_BytesToKey)
-    private fun decryptContentKey(contentKey: String): String = try {
-        CryptoAES.decrypt(contentKey, "op0zzpvv.nmn.00p")
-    } catch (e: Exception) {
-        ""
     }
 
     // ============================== DTOs ==============================
@@ -331,5 +302,20 @@ abstract class Copy3000 : KeiSource() {
 
         @SerialName("comic_path_word")
         val comicPathWord: String? = null
+    }
+
+    @Serializable
+    private class ChapterContentDto(
+        val chapter: ChapterContentItemDto? = null,
+    )
+
+    @Serializable
+    private class ChapterContentItemDto {
+        val contents: List<ChapterContentUrlDto>? = null
+    }
+
+    @Serializable
+    private class ChapterContentUrlDto {
+        val url: String? = null
     }
 }

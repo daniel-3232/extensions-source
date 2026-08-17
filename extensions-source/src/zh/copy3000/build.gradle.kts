@@ -14,11 +14,13 @@ keiyoushi {
         name = "Copy3000"
         baseUrl {
             mirrors(
-                "Line 1 (api.copy2000.online)" to "https://api.copy2000.online",
-                "Line 2 (api.mangacopy.com)" to "https://api.mangacopy.com",
-                "Line 3 (www.copy20.com)" to "https://www.copy20.com",
-                "Line 4 (api.copymanga.tv)" to "https://api.copymanga.tv",
-                "Line 5 (api.copymanga.org)" to "https://api.copymanga.org",
+                "Line 1 (api.2024manga.com)" to "https://api.2024manga.com",
+                "Line 2 (mapi.hotmangasg.com)" to "https://mapi.hotmangasg.com",
+                "Line 3 (mapi.hotmangasd.com)" to "https://mapi.hotmangasd.com",
+                "Line 4 (mapi.hotmangasf.com)" to "https://mapi.hotmangasf.com",
+                "Line 5 (mapi.elfgjfghkk.club)" to "https://mapi.elfgjfghkk.club",
+                "Line 6 (mapi.fgjfghkkcenter.club)" to "https://mapi.fgjfghkkcenter.club",
+                "Line 7 (mapi.fgjfghkk.club)" to "https://mapi.fgjfghkk.club",
             )
         }
         lang = "zh"
@@ -27,9 +29,5 @@ keiyoushi {
     deeplink {
         host("www.copy3000.com")
         path("/..*")
-    }
-
-    dependencies {
-        implementation(project(":lib:cryptoaes"))
     }
 }
