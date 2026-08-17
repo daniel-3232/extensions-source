@@ -14,6 +14,7 @@ import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import org.jsoup.nodes.Document
 import java.net.URLEncoder
@@ -146,49 +147,57 @@ abstract class Copy3000 : KeiSource() {
     }
 
     override suspend fun getPopularManga(page: Int): MangasPage {
-        if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
+        val limit = 50
+        val offset = (page - 1) * limit
+        val url = "$baseUrl/api/v3/comics?ordering=-popular&offset=$offset&limit=$limit&platform=2"
 
-        val response = client.get("$baseUrl/comics?ordering=-popular&offset=0&limit=50")
+        val response = client.get(url)
         if (!response.isSuccessful) {
             return MangasPage(emptyList(), hasNextPage = false)
         }
 
-        val document = response.asJsoup()
+        val jsonString = response.body.string()
+        val apiResponse = jsonString.parseAs<CopyApiResponse<ComicListResultsDto>>()
+        val results = apiResponse.results ?: return MangasPage(emptyList(), hasNextPage = false)
 
-        // Extract JSON from list attribute (on .exemptComic-box div)
-        val listJson = document.selectFirst(".exemptComic-box[list]")?.attr("list")
-            ?: document.selectFirst("[list]")?.attr("list")
-
-        if (!listJson.isNullOrEmpty()) {
-            val mangas = parseMangaListFromJson(listJson)
-            return MangasPage(mangas, hasNextPage = false)
+        val mangas = results.list.map { manga ->
+            SManga.create().apply {
+                title = manga.name ?: ""
+                thumbnail_url = manga.cover
+                setUrlWithoutDomain("/comic/${manga.pathWord}")
+                author = manga.author?.joinToString(", ") { it.name ?: "" }
+            }
         }
 
-        // Fallback: try to parse from HTML
-        return parseMangaListFromHtml(document)
+        val hasNextPage = (offset + limit) < results.total
+        return MangasPage(mangas, hasNextPage = hasNextPage)
     }
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
-        if (page > 1) return MangasPage(emptyList(), hasNextPage = false)
+        val limit = 50
+        val offset = (page - 1) * limit
+        val url = "$baseUrl/api/v3/comics?ordering=-datetime_created&offset=$offset&limit=$limit&platform=2"
 
-        val response = client.get("$baseUrl/comics?ordering=-datetime_created&offset=0&limit=50")
+        val response = client.get(url)
         if (!response.isSuccessful) {
             return MangasPage(emptyList(), hasNextPage = false)
         }
 
-        val document = response.asJsoup()
+        val jsonString = response.body.string()
+        val apiResponse = jsonString.parseAs<CopyApiResponse<ComicListResultsDto>>()
+        val results = apiResponse.results ?: return MangasPage(emptyList(), hasNextPage = false)
 
-        // Extract JSON from list attribute (on .exemptComic-box div)
-        val listJson = document.selectFirst(".exemptComic-box[list]")?.attr("list")
-            ?: document.selectFirst("[list]")?.attr("list")
-
-        if (!listJson.isNullOrEmpty()) {
-            val mangas = parseMangaListFromJson(listJson)
-            return MangasPage(mangas, hasNextPage = false)
+        val mangas = results.list.map { manga ->
+            SManga.create().apply {
+                title = manga.name ?: ""
+                thumbnail_url = manga.cover
+                setUrlWithoutDomain("/comic/${manga.pathWord}")
+                author = manga.author?.joinToString(", ") { it.name ?: "" }
+            }
         }
 
-        // Fallback: try to parse from HTML
-        return parseMangaListFromHtml(document)
+        val hasNextPage = (offset + limit) < results.total
+        return MangasPage(mangas, hasNextPage = hasNextPage)
     }
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
@@ -403,6 +412,22 @@ abstract class Copy3000 : KeiSource() {
     }
 
     // DTOs
+    @Serializable
+    private class CopyApiResponse<T>(
+        val code: Int = 200,
+        val message: String? = null,
+        val results: T? = null,
+    )
+
+    @Serializable
+    private class ComicListResultsDto(
+        val list: List<MangaDto> = emptyList(),
+        val total: Int = 0,
+        val limit: Int = 50,
+        val offset: Int = 0,
+    )
+
+    @Serializable
     private class MangaDto {
         @SerialName("path_word")
         val pathWord: String? = null
@@ -412,6 +437,7 @@ abstract class Copy3000 : KeiSource() {
         val author: List<AuthorDto>? = null
     }
 
+    @Serializable
     private class AuthorDto {
         val name: String? = null
 
