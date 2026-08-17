@@ -12,11 +12,20 @@ keiyoushi {
 
     source {
         name = "Copy3000"
-        baseUrl = "https://www.copy3000.com"
+        baseUrl {
+            mirrors(
+                "Line 1 (api.copymanga.tv)" to "https://api.copymanga.tv",
+                "Line 2 (api.copy2000.online)" to "https://api.copy2000.online",
+                "Line 3 (www.copy20.com)" to "https://www.copy20.com",
+                "Line 4 (api.mangacopy.com)" to "https://api.mangacopy.com",
+                "Line 5 (api.copymanga.org)" to "https://api.copymanga.org",
+            )
+        }
         lang = "zh"
     }
 
     deeplink {
+        host("www.copy3000.com")
         path("/..*")
     }
 

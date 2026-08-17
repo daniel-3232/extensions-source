@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.util.asJsoup
 import keiyoushi.annotation.Source
 import keiyoushi.lib.cryptoaes.CryptoAES
 import keiyoushi.network.get
+import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.utils.parseAs
 import kotlinx.serialization.SerialName
@@ -18,6 +19,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
 import org.jsoup.nodes.Document
 import java.net.URLEncoder
 import javax.crypto.Cipher
@@ -27,24 +29,31 @@ import javax.crypto.spec.SecretKeySpec
 @Source
 abstract class Copy3000 : KeiSource() {
 
-    // Dedicated API endpoints that bypass web proxy blocking
-    private val apiBaseUrl = "https://api.copymanga.tv"
+    // Web frontend used for chapter pages; API calls go to the user-selectable baseUrl mirror
+    private val webBaseUrl = "https://www.copy3000.com"
 
     override fun Headers.Builder.configureHeaders() = apply {
-        set("User-Agent", "COPY/3.0.6")
-        set("Accept", "application/json")
-        set("source", "copyApp")
-        set("platform", "3")
-        set("version", "3.0.6")
-        set("region", "1")
+        set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+        set("Accept", "application/json, text/plain, */*")
+        set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+        set("platform", "2")
+        set("version", "2.1.1")
     }
+
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        rateLimit(2)
+    }
+
+    override fun getMangaUrl(manga: SManga): String = webBaseUrl + manga.url
+
+    override fun getChapterUrl(chapter: SChapter): String = webBaseUrl + chapter.url
 
     // ============================== Popular Manga ==============================
 
     override suspend fun getPopularManga(page: Int): MangasPage {
-        val limit = 50
+        val limit = 30
         val offset = (page - 1) * limit
-        val url = "$apiBaseUrl/api/v3/comics?ordering=-popular&offset=$offset&limit=$limit&platform=3"
+        val url = "$baseUrl/api/v3/comics?ordering=-popular&offset=$offset&limit=$limit&platform=2"
 
         val response = client.get(url)
         if (!response.isSuccessful) {
@@ -70,9 +79,9 @@ abstract class Copy3000 : KeiSource() {
     // ============================== Latest Updates ==============================
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val limit = 50
+        val limit = 30
         val offset = (page - 1) * limit
-        val url = "$apiBaseUrl/api/v3/comics?ordering=-datetime_created&offset=$offset&limit=$limit&platform=3"
+        val url = "$baseUrl/api/v3/comics?ordering=-datetime_created&offset=$offset&limit=$limit&platform=2"
 
         val response = client.get(url)
         if (!response.isSuccessful) {
@@ -101,7 +110,7 @@ abstract class Copy3000 : KeiSource() {
         val limit = 20
         val offset = (page - 1) * limit
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "$apiBaseUrl/api/v3/search/comic?format=json&limit=$limit&offset=$offset&platform=3&q=$encoded"
+        val url = "$baseUrl/api/kb/web/searchs/comics?offset=$offset&platform=2&limit=$limit&q=$encoded&q_type="
 
         val response = client.get(url)
         if (!response.isSuccessful) {
@@ -135,7 +144,7 @@ abstract class Copy3000 : KeiSource() {
         val pathWord = manga.url.removePrefix("/comic/")
 
         if (fetchDetails) {
-            val response = client.get("$apiBaseUrl/api/v3/comic2/$pathWord?platform=3")
+            val response = client.get("$baseUrl/api/v3/comic2/$pathWord?platform=2")
             if (response.isSuccessful) {
                 val details = parseApiResponse<MangaDetailsDto>(response.body.string())?.comic
                 if (details != null) {
@@ -155,7 +164,7 @@ abstract class Copy3000 : KeiSource() {
         }
 
         val updatedChapters = if (fetchChapters) {
-            val response = client.get("$apiBaseUrl/api/v3/comic/$pathWord/group/default/chapters?limit=500&offset=0&platform=3")
+            val response = client.get("$baseUrl/api/v3/comic/$pathWord/group/default/chapters?limit=500&offset=0&platform=2")
             if (response.isSuccessful) {
                 parseApiResponse<ChapterListResultsDto>(response.body.string())?.list?.map { chapter ->
                     SChapter.create().apply {
@@ -182,7 +191,7 @@ abstract class Copy3000 : KeiSource() {
     // ============================== Page List ==============================
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        val document = client.get("$baseUrl${chapter.url}").asJsoup()
+        val document = client.get("$webBaseUrl${chapter.url}").asJsoup()
 
         // Extract contentKey from script tags
         val contentKey = document.selectFirst("script:contains(contentKey)")?.html()
@@ -270,7 +279,7 @@ abstract class Copy3000 : KeiSource() {
     private class ComicListResultsDto(
         val list: List<MangaDto> = emptyList(),
         val total: Int = 0,
-        val limit: Int = 50,
+        val limit: Int = 30,
         val offset: Int = 0,
     )
 
