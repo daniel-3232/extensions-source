@@ -5,7 +5,7 @@ plugins {
 }
 
 keiyoushi {
-    name = "Guazi Manhua"
+    name = "瓜子漫画"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"

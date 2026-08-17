@@ -5,7 +5,7 @@ plugins {
 }
 
 keiyoushi {
-    name = "Gugu5"
+    name = "古古漫画"
     versionCode = 1
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"

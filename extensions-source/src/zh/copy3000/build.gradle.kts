@@ -5,13 +5,13 @@ plugins {
 }
 
 keiyoushi {
-    name = "copy3000"
+    name = "拷贝漫画"
     versionCode = 1
     contentWarning = ContentWarning.SAFE
     libVersion = "1.6"
 
     source {
-        name = "Copy3000"
+        name = "拷贝漫画"
         baseUrl {
             mirrors(
                 "Line 1 (api.2024manga.com)" to "https://api.2024manga.com",

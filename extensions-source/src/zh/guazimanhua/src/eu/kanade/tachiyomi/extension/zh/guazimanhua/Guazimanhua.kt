@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.util.asJsoup
 import keiyoushi.annotation.Source
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -17,6 +18,10 @@ import java.net.URLEncoder
 
 @Source
 abstract class Guazimanhua : KeiSource() {
+
+    override fun Headers.Builder.configureHeaders() = apply {
+        set("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36")
+    }
 
     private fun parseMangaList(document: Document): MangasPage {
         val mangas = document.select("article.card").map { element: Element ->
