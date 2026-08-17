@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.extension.zh.copy3000
+﻿package eu.kanade.tachiyomi.extension.zh.copy3000
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -33,11 +33,12 @@ abstract class Copy3000 : KeiSource() {
     private val webBaseUrl = "https://www.copy3000.com"
 
     override fun Headers.Builder.configureHeaders() = apply {
-        set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-        set("Accept", "application/json, text/plain, */*")
-        set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-        set("platform", "2")
-        set("version", "2.1.1")
+        set("User-Agent", "COPY/3.0.6")
+        set("Accept", "application/json")
+        set("source", "copyApp")
+        set("platform", "3")
+        set("version", "3.0.6")
+        set("region", "1")
     }
 
     override fun OkHttpClient.Builder.configureClient() = apply {
@@ -53,7 +54,7 @@ abstract class Copy3000 : KeiSource() {
     override suspend fun getPopularManga(page: Int): MangasPage {
         val limit = 30
         val offset = (page - 1) * limit
-        val url = "$baseUrl/api/v3/comics?ordering=-popular&offset=$offset&limit=$limit&platform=2"
+        val url = "$baseUrl/api/v3/comics?ordering=-popular&offset=$offset&limit=$limit&platform=3"
 
         val response = client.get(url)
         if (!response.isSuccessful) {
@@ -81,7 +82,7 @@ abstract class Copy3000 : KeiSource() {
     override suspend fun getLatestUpdates(page: Int): MangasPage {
         val limit = 30
         val offset = (page - 1) * limit
-        val url = "$baseUrl/api/v3/comics?ordering=-datetime_created&offset=$offset&limit=$limit&platform=2"
+        val url = "$baseUrl/api/v3/comics?ordering=-datetime_created&offset=$offset&limit=$limit&platform=3"
 
         val response = client.get(url)
         if (!response.isSuccessful) {
@@ -110,7 +111,7 @@ abstract class Copy3000 : KeiSource() {
         val limit = 20
         val offset = (page - 1) * limit
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "$baseUrl/api/kb/web/searchs/comics?offset=$offset&platform=2&limit=$limit&q=$encoded&q_type="
+        val url = "$baseUrl/api/v3/search/comic?format=json&limit=$limit&offset=$offset&platform=3&q=$encoded"
 
         val response = client.get(url)
         if (!response.isSuccessful) {
@@ -144,7 +145,7 @@ abstract class Copy3000 : KeiSource() {
         val pathWord = manga.url.removePrefix("/comic/")
 
         if (fetchDetails) {
-            val response = client.get("$baseUrl/api/v3/comic2/$pathWord?platform=2")
+            val response = client.get("$baseUrl/api/v3/comic2/$pathWord?platform=3")
             if (response.isSuccessful) {
                 val details = parseApiResponse<MangaDetailsDto>(response.body.string())?.comic
                 if (details != null) {
@@ -164,7 +165,7 @@ abstract class Copy3000 : KeiSource() {
         }
 
         val updatedChapters = if (fetchChapters) {
-            val response = client.get("$baseUrl/api/v3/comic/$pathWord/group/default/chapters?limit=500&offset=0&platform=2")
+            val response = client.get("$baseUrl/api/v3/comic/$pathWord/group/default/chapters?limit=500&offset=0&platform=3")
             if (response.isSuccessful) {
                 parseApiResponse<ChapterListResultsDto>(response.body.string())?.list?.map { chapter ->
                     SChapter.create().apply {
