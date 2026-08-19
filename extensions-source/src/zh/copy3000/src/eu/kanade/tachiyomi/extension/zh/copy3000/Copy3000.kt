@@ -40,7 +40,7 @@ abstract class Copy3000 : KeiSource() {
     }
 
     override fun OkHttpClient.Builder.configureClient() = apply {
-        rateLimit(2)
+        rateLimit(4)
     }
 
     override fun getMangaUrl(manga: SManga): String = webBaseUrl + manga.url

@@ -247,7 +247,7 @@ abstract class Hipmh : KeiSource() {
             var page = 1
             var hasMore = true
             while (hasMore) {
-                val response = client.get("$apiUrl/v1/manga/chapters?mid=$mid&page=$page&per_page=40&order=desc")
+                val response = client.get("$apiUrl/v1/manga/chapters?mid=$mid&page=$page&per_page=50&order=desc")
                 val chapterResponse = response.parseAs<ChapterListResponse>()
                 val items = chapterResponse.data?.items ?: break
                 if (items.isEmpty()) break
