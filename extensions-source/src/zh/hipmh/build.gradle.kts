@@ -20,3 +20,11 @@ keiyoushi {
         path("/..*")
     }
 }
+
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.4.0")
+}
+
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.4.0")
+}

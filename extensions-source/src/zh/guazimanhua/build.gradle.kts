@@ -22,3 +22,7 @@ keiyoushi {
         path("/comic.php")
     }
 }
+
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.4.0")
+}

@@ -15,10 +15,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.dnsoverhttps.DnsOverHttps
+import java.net.InetAddress
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -28,6 +33,24 @@ abstract class Copy3000 : KeiSource() {
 
     // Web frontend used for chapter pages; API calls go to the user-selectable baseUrl mirror
     private val webBaseUrl = "https://www.copy3000.com"
+
+    // AliDNS over HTTPS (IPv4 only) with system-DNS fallback; sidesteps slow/poisoned
+    // resolvers and broken IPv6 routes that stall OkHttp (it has no Happy Eyeballs).
+    private val fastDns by lazy {
+        val doh = DnsOverHttps.Builder()
+            .client(OkHttpClient.Builder().callTimeout(2, TimeUnit.SECONDS).build())
+            .bootstrapDnsHosts(InetAddress.getByName("223.5.5.5"), InetAddress.getByName("223.6.6.6"))
+            .url("https://dns.alidns.com/dns-query".toHttpUrl())
+            .includeIPv6(false)
+            .build()
+        Dns { hostname ->
+            try {
+                doh.lookup(hostname)
+            } catch (e: Exception) {
+                Dns.SYSTEM.lookup(hostname)
+            }
+        }
+    }
 
     override fun Headers.Builder.configureHeaders() = apply {
         set("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36 Edg/141.0.0.0")
@@ -41,6 +64,7 @@ abstract class Copy3000 : KeiSource() {
 
     override fun OkHttpClient.Builder.configureClient() = apply {
         rateLimit(4)
+        dns(fastDns)
     }
 
     override fun getMangaUrl(manga: SManga): String = webBaseUrl + manga.url

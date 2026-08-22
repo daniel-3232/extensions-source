@@ -10,17 +10,45 @@ import eu.kanade.tachiyomi.util.asJsoup
 import keiyoushi.annotation.Source
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
+import okhttp3.Dns
 import okhttp3.Headers
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.dnsoverhttps.DnsOverHttps
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import java.net.InetAddress
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 
 @Source
 abstract class Guazimanhua : KeiSource() {
 
     override fun Headers.Builder.configureHeaders() = apply {
         set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36")
+    }
+
+    // AliDNS over HTTPS (IPv4 only) with system-DNS fallback; sidesteps slow/poisoned
+    // resolvers and broken IPv6 routes that stall OkHttp (it has no Happy Eyeballs).
+    private val fastDns by lazy {
+        val doh = DnsOverHttps.Builder()
+            .client(OkHttpClient.Builder().callTimeout(2, TimeUnit.SECONDS).build())
+            .bootstrapDnsHosts(InetAddress.getByName("223.5.5.5"), InetAddress.getByName("223.6.6.6"))
+            .url("https://dns.alidns.com/dns-query".toHttpUrl())
+            .includeIPv6(false)
+            .build()
+        Dns { hostname ->
+            try {
+                doh.lookup(hostname)
+            } catch (e: Exception) {
+                Dns.SYSTEM.lookup(hostname)
+            }
+        }
+    }
+
+    override fun OkHttpClient.Builder.configureClient() = apply {
+        dns(fastDns)
     }
 
     private fun parseMangaList(document: Document): MangasPage {
