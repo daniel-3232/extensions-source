@@ -36,9 +36,8 @@ abstract class Hipmh : KeiSource() {
 
     private var cachedDecoderJs: String? = null
 
-    // API caps chapter lists at 50/page with ~0.8s server latency per request,
-    // so long manga need many pages - fetch them concurrently.
-    private val chapterPageLimiter = Semaphore(4)
+    // API caps chapter lists at 50/page, so long manga need many pages - fetch them concurrently.
+    private val chapterPageLimiter = Semaphore(8)
 
     private val quickJsGlobals = """
         var atob = function(str) {
@@ -217,12 +216,23 @@ abstract class Hipmh : KeiSource() {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
-        val document = client.get("$baseUrl${manga.url}").asJsoup()
+        // The works hid encodes "m:<id>", so the API manga id can be decoded straight
+        // from the URL - this skips a site round trip on chapter-only updates.
+        val derivedMid = runCatching {
+            String(Base64.decode(manga.url.removePrefix("/works/").substringBefore('-'), Base64.URL_SAFE), Charsets.UTF_8)
+                .removePrefix("m:")
+                .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+        }.getOrNull()
 
-        val chapterConfig = document.selectFirst("#chapters-config")
-        val mid = chapterConfig?.attr("data-manga-id").orEmpty()
+        val document = if (fetchDetails || derivedMid == null) {
+            client.get("$baseUrl${manga.url}").asJsoup()
+        } else {
+            null
+        }
+        val chapterConfig = document?.selectFirst("#chapters-config")
+        val mid = derivedMid ?: chapterConfig?.attr("data-manga-id").orEmpty()
 
-        if (fetchDetails) {
+        if (fetchDetails && document != null) {
             manga.apply {
                 title = chapterConfig?.attr("data-title")
                     ?: document.selectFirst("h1")?.text()?.trim()
