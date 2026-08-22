@@ -15,6 +15,11 @@ import keiyoushi.network.get
 import keiyoushi.source.KeiSource
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.HttpUrl
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -30,6 +35,10 @@ abstract class Hipmh : KeiSource() {
     private val decoderJsUrl = "$baseUrl/assets/runtime/chapter-decoder.js"
 
     private var cachedDecoderJs: String? = null
+
+    // API caps chapter lists at 50/page with ~0.8s server latency per request,
+    // so long manga need many pages - fetch them concurrently.
+    private val chapterPageLimiter = Semaphore(4)
 
     private val quickJsGlobals = """
         var atob = function(str) {
@@ -243,30 +252,33 @@ abstract class Hipmh : KeiSource() {
         }
 
         val allChapters = if (fetchChapters) {
-            val chapterList = mutableListOf<SChapter>()
-            var page = 1
-            var hasMore = true
-            while (hasMore) {
-                val response = client.get("$apiUrl/v1/manga/chapters?mid=$mid&page=$page&per_page=50&order=desc")
-                val chapterResponse = response.parseAs<ChapterListResponse>()
-                val items = chapterResponse.data?.items ?: break
-                if (items.isEmpty()) break
+            val firstData = client.get("$apiUrl/v1/manga/chapters?mid=$mid&page=1&per_page=50&order=desc")
+                .parseAs<ChapterListResponse>()
+                .data
 
-                items.forEach { item ->
-                    chapterList.add(
-                        SChapter.create().apply {
-                            setUrlWithoutDomain("/chapter/${item.hid}")
-                            name = item.title.trim()
-                            date_upload = parseDate(item.updatedAt)
-                        },
-                    )
+            if (firstData == null || firstData.items.isEmpty()) {
+                emptyList()
+            } else {
+                val remainingPages = coroutineScope {
+                    (2..firstData.totalPages).map { page ->
+                        async {
+                            chapterPageLimiter.withPermit {
+                                client.get("$apiUrl/v1/manga/chapters?mid=$mid&page=$page&per_page=50&order=desc")
+                                    .parseAs<ChapterListResponse>()
+                                    .data?.items.orEmpty()
+                            }
+                        }
+                    }.awaitAll()
                 }
 
-                hasMore = page < chapterResponse.data.totalPages
-                if (!hasMore) break
-                page++
+                (listOf(firstData.items) + remainingPages).flatten().map { item ->
+                    SChapter.create().apply {
+                        setUrlWithoutDomain("/chapter/${item.hid}")
+                        name = item.title.trim()
+                        date_upload = parseDate(item.updatedAt)
+                    }
+                }
             }
-            chapterList
         } else {
             chapters
         }
