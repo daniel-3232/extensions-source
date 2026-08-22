@@ -24,5 +24,9 @@ keiyoushi {
 }
 
 dependencies {
-    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.4.0")
+    // isTransitive: okhttp/stdlib are provided by the app at runtime; bundling them
+    // duplicates classes and breaks the extension's entry point after R8.
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.4.0") {
+        isTransitive = false
+    }
 }
